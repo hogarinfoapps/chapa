@@ -9,7 +9,8 @@
 <!--
   🏷️ Chapa con QR de «Amigo de los Perros» (versión sin servidor).
   Los datos (nombre, mensaje, teléfonos) van DENTRO del QR, detrás de «#»: el navegador no los manda a ningún servidor
-  y esta página no guarda nada. «Mandar dónde está» abre WhatsApp con el sitio en el mapa.
+  y esta página no guarda nada. «Mandar dónde está» abre WhatsApp con el sitio en el mapa (o un SMS para quien no tenga WhatsApp);
+  con una sola persona apuntada, tras dar la ubicación se abre WhatsApp directamente.
   Se publica tal cual en GitHub Pages (repositorio público «chapa») → https://hogarinfoapps.github.io/chapa/
 -->
 <style>
@@ -27,6 +28,8 @@
        text-decoration:none;cursor:pointer;margin:8px 0;font-family:inherit}
   .btn-ubic{background:var(--teal);color:#fff}.btn-ubic:active{background:var(--teal2)}
   .btn-wa{background:#25D366;color:#fff}.btn-tel{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+  .fila{display:flex;gap:8px}.fila .btn{margin:0}
+  .btn-sms{background:#fff;color:var(--navy);border:2px solid var(--border);font-size:16px}
   .contacto{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
   .contacto b{font-size:18px}.tel{color:var(--muted);font-size:15px}
   .pista{color:var(--muted);font-size:14px}
@@ -65,6 +68,8 @@
   if (!d) { $('todo').innerHTML = '<div class="tarjeta"><h1>QR no válido</h1><p>Este QR no tiene los datos de ninguna chapa.</p></div>'; return; }
   const nombre = d.n.slice(0, 60), verTel = !d.o || d.p;
   const wa = tel => 'https://wa.me/' + String(tel).replace(/^\+/, '');
+  // SMS: para quien no tenga WhatsApp. «?&body=» lo entienden Android y iPhone
+  const sms = tel => 'sms:' + tel + '?&body=' + encodeURIComponent(textoWa());
   const verNum = tel => String(tel).replace(/^\+34(\d{9})$/, '$1').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
   let sitio = null;   // { lat, lng, prec }
   const textoWa = () => `¡Hola! He encontrado a ${nombre} (he escaneado su chapa).` + (sitio
@@ -74,7 +79,8 @@
     if (!d.t.length) return '<p class="pista">No hay teléfonos apuntados en esta chapa.</p>';
     return d.t.map(([n, tel]) => `<div class="contacto"><b>${esc(String(n).slice(0, 40))}</b>${verTel ? ` <span class="tel">${esc(verNum(tel))}</span>` : ''}
       <a class="btn btn-wa" href="${wa(tel)}?text=${encodeURIComponent(textoWa())}" target="_blank" rel="noopener">💬 ${sitio ? 'Mandar dónde está' : 'Escribir'} por WhatsApp</a>
-      ${verTel ? `<a class="btn btn-tel" href="tel:${esc(tel)}">📞 Llamar</a>` : ''}</div>`).join('');
+      <div class="fila">${verTel ? `<a class="btn btn-tel" href="tel:${esc(tel)}">📞 Llamar</a>` : ''}
+        <a class="btn btn-sms" href="${esc(sms(tel))}">✉️ SMS</a></div></div>`).join('');
   }
   function pintar(estado) {
     $('todo').innerHTML = `
@@ -88,7 +94,7 @@
           <div class="estado" id="estado">${estado || ''}</div>` : ''}
         ${contactos()}
       </div>
-      <p class="pista">Al pulsar «Mandar a mi familia dónde estoy», tu móvil te pregunta si quieres compartir la ubicación. Luego eliges a quién mandarla por WhatsApp. Gracias por ayudar 💚</p>`;
+      <p class="pista">Al pulsar «Mandar a mi familia dónde estoy», tu móvil te pregunta si quieres compartir la ubicación. Luego se la mandas por WhatsApp (o por SMS). Gracias por ayudar 💚</p>`;
     const b = $('ubic'); if (b) b.onclick = ubicar;
   }
   function ubicar() {
@@ -96,7 +102,9 @@
     pintar('⏳ Buscando dónde estás…');
     navigator.geolocation.getCurrentPosition(p => {
       sitio = { lat: p.coords.latitude, lng: p.coords.longitude, prec: p.coords.accuracy ? Math.round(p.coords.accuracy) : null };
-      pintar('✅ Ubicación lista. Pulsa «Mandar dónde está por WhatsApp» en una persona de la familia.');
+      // Con una sola persona apuntada, se abre WhatsApp directamente con la ubicación (un toque menos)
+      if (d.t.length === 1) { pintar('✅ Ubicación lista: abriendo WhatsApp…'); location.href = wa(d.t[0][1]) + '?text=' + encodeURIComponent(textoWa()); return; }
+      pintar('✅ Ubicación lista. Pulsa «Mandar dónde está por WhatsApp» (o SMS) en una persona de la familia.');
     }, () => pintar('🚫 Sin ubicación. Puedes escribirles por WhatsApp y decirles dónde estás.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
   pintar('');
