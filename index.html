@@ -97,9 +97,12 @@
     } catch (e) { /* sin conexión con Drive: lo del QR */ }
     cargando = false; pintar(''); document.title = nombre + ' · Amigo de los Perros';
   }
-  const wa = tel => 'https://wa.me/' + String(tel).replace(/^\+/, '');
+  // Seguridad (alfa.46): los datos vienen de un QR o de un archivo público: solo se aceptan teléfonos con cifras y una foto JPEG/PNG/WebP
+  const limpioTel = tel => String(tel).replace(/[^\d+]/g, '').slice(0, 16);
+  const fotoSegura = f => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(f || '')) ? f : '';
+  const wa = tel => 'https://wa.me/' + limpioTel(tel).replace(/^\+/, '');
   // SMS: para quien no tenga WhatsApp. «?&body=» lo entienden Android y iPhone
-  const sms = tel => 'sms:' + tel + '?&body=' + encodeURIComponent(textoWa());
+  const sms = tel => 'sms:' + limpioTel(tel) + '?&body=' + encodeURIComponent(textoWa());
   const verNum = tel => String(tel).replace(/^\+34(\d{9})$/, '$1').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
   let sitio = null;   // { lat, lng, prec }
   const textoWa = () => `¡Hola! He encontrado a ${nombre} (he escaneado su chapa).` + (sitio
@@ -109,7 +112,7 @@
     if (!d.t.length) return '<p class="pista">No hay teléfonos apuntados en esta chapa.</p>';
     return d.t.map(([n, tel]) => `<div class="contacto"><b>${esc(String(n).slice(0, 40))}</b>${verTel ? ` <span class="tel">${esc(verNum(tel))}</span>` : ''}
       <a class="btn btn-wa" href="${wa(tel)}?text=${encodeURIComponent(textoWa())}" target="_blank" rel="noopener">💬 ${sitio ? 'Mandar dónde está' : 'Escribir'} por WhatsApp</a>
-      <div class="fila">${verTel ? `<a class="btn btn-tel" href="tel:${esc(tel)}">📞 Llamar</a>` : ''}
+      <div class="fila">${verTel ? `<a class="btn btn-tel" href="tel:${esc(limpioTel(tel))}">📞 Llamar</a>` : ''}
         <a class="btn btn-sms" href="${esc(sms(tel))}">✉️ SMS</a></div></div>`).join('');
   }
   function pintar(estado) {
@@ -117,7 +120,7 @@
       ${d.x ? '<div class="prueba">🧪 Esto es una prueba de la chapa</div>' : ''}
       ${d.p ? `<div class="perdido">🚨 ¡Me he perdido! Mi familia me está buscando</div>` : ''}
       <div class="tarjeta">
-        ${d.foto ? `<img class="foto" src="${d.foto}" alt="Foto de ${esc(nombre)}">` : '<div style="font-size:44px;line-height:1">🐶</div>'}
+        ${fotoSegura(d.foto) ? `<img class="foto" src="${fotoSegura(d.foto)}" alt="Foto de ${esc(nombre)}">` : '<div style="font-size:44px;line-height:1">🐶</div>'}
         <h1>Hola, me llamo ${esc(nombre)}</h1>
         ${cargando ? '<p class="cargando">⏳ Cargando sus datos…</p>' : ''}
         ${d.m ? `<div class="mensaje">${esc(String(d.m).slice(0, 300))}</div>` : ''}
